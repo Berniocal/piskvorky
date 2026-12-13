@@ -3,3 +3,5 @@ Unmodified browser distributions from npm:
 - jsQR 1.4.0 (Apache-2.0), https://github.com/cozmo/jsQR
 - fflate 0.8.2 (MIT), https://github.com/101arrowz/fflate
 Only static application files are loaded. No QR image or data is sent to these projects.
+
+peerjs 1.5.5: unmodified browser distribution; MIT text in PEERJS-LICENSE.txt.
