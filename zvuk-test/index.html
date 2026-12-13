@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101b2c">
+<meta name="description" content="Piškvorky na dvou telefonech vedle sebe. Bez internetu, tahy se posílají krátkými zvuky.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+<title>Piškvorky přes zvuk – test</title>
+</head>
+<body>
+<main>
+<header>
+  <div class="branding"><span aria-hidden="true">×○</span> Testovací verze</div>
+  <h1>Piškvorky přes zvuk</h1>
+  <p>Dva mobily vedle sebe. Tahy si předávají pípnutím.</p>
+</header>
+<section class="setup card" id="setup">
+  <h2>Připravit hru</h2>
+  <label for="code">Pětimístný kód</label>
+  <input id="code" type="text" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="off" placeholder="např. 18426" aria-describedby="code-hint setup-message">
+  <p class="hint" id="code-hint">Na druhém telefonu zadej stejný kód. Když při založení necháš pole prázdné, kód se vylosuje.</p>
+  <div class="actions">
+    <button class="primary" id="host" type="button">Založit hru</button>
+    <button id="join" type="button">Připojit se</button>
+  </div>
+  <button class="link-button" id="local" type="button">Hrát na jednom telefonu</button>
+  <p id="setup-message" role="status" hidden></p>
+</section>
+<section class="card" id="room" hidden>
+  <header class="room-top">
+    <div><h2 id="room-title">Hra ve dvou</h2><p id="room-code"></p></div>
+    <button id="leave" type="button">Ukončit hru</button>
+  </header>
+  <p id="status" class="message" aria-live="polite"></p>
+  <div class="actions" id="room-actions">
+    <button class="primary" id="accept" type="button" hidden>Přijmout pozvánku</button>
+    <button id="reject" type="button" hidden>Odmítnout</button>
+    <button class="primary" id="start" type="button" hidden>Spustit hru</button>
+    <button id="invite" type="button" hidden>Poslat pozvánku znovu</button>
+    <button class="primary" id="retry" type="button" hidden>Poslat tah znovu</button>
+  </div>
+  <div id="play" hidden>
+    <div class="legend"><span>× Křížky</span><span>○ Kolečka</span></div>
+    <div id="board" class="board" aria-label="Hrací plocha 15 × 15"></div>
+  </div>
+</section>
+<div class="under">
+  <details><summary>Jak hrát přes zvuk</summary>
+  <ol>
+    <li>Na obou mobilech stránku nejdřív načti. Pak můžeš zkusit vypnout internet.</li>
+    <li>Polož mobily blízko sebe, vypni sluchátka, nastav běžnou hlasitost a povol mikrofon.</li>
+    <li>Na prvním mobilu založ hru. Na druhém zadej stejný kód, dej „Připojit se“ a přijmi pozvánku. Pokud jsi začal poslouchat později, první mobil může pozvánku poslat znovu.</li>
+  </ol>
+  <p>Vyhraje první, kdo má pět stejných značek v řadě vodorovně, svisle nebo šikmo. Na výsledek přenosu vždycky počkej.</p>
+  <p>Mikrofon poslouchá jen při spojování a hře. Zvuk se nikam neodesílá ani neukládá.</p>
+  </details>
+  <p id="offline" role="status"></p>
+</div>
+</main>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>
