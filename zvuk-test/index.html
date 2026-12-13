@@ -8,23 +8,35 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="style-zvuk2.css">
-<link rel="stylesheet" href="wifi-v4.css">
-<title>Piškvorky přes zvuk – test</title>
+<link rel="stylesheet" href="wifi-v5.css">
+<title>Piškvorky pro dva – test</title>
 </head>
 <body>
 <main>
 <header>
-  <div class="branding"><span aria-hidden="true">×○</span> Testovací verze 4</div>
-  <h1>Piškvorky přes zvuk</h1>
+  <div class="branding"><span aria-hidden="true">×○</span> Testovací verze 5</div>
+  <h1>Piškvorky pro dva</h1>
   <p>Dva mobily vedle sebe. Hraj potichu přes Wi-Fi nebo zkus spojení zvukem.</p>
 </header>
 <section class="setup card" id="setup">
   <h2>Hrát přes Wi-Fi</h2>
   <p class="hint">Oba mobily připoj ke stejné Wi-Fi nebo hotspotu. Tahy nepotřebují internet ani mikrofon.</p>
-  <div class="actions">
-    <button class="primary" id="lan-host" type="button">Založit přes Wi-Fi</button>
-    <button id="lan-join" type="button">Připojit přes Wi-Fi</button>
+  <div id="pair-by-code">
+    <label for="online-code">Pětimístný kód</label>
+    <input id="online-code" type="text" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="off" placeholder="např. 18426" aria-describedby="online-code-hint">
+    <p class="hint" id="online-code-hint">Oba zadejte stejný kód. Při založení ho můžeš nechat vylosovat. Internet je potřeba jen ke spojení.</p>
+    <div class="actions">
+      <button class="primary" id="code-host" type="button">Založit s kódem</button>
+      <button id="code-join" type="button">Připojit kódem</button>
+    </div>
   </div>
+  <p id="offline-code-hint" class="hint" hidden>Bez internetu použij QR. Stačí, když jsou oba mobily na stejné Wi-Fi nebo hotspotu.</p>
+  <details id="qr-choice" class="secondary"><summary>Spojit přes QR bez internetu</summary>
+    <div class="actions">
+      <button class="primary" id="lan-host" type="button">Založit přes QR</button>
+      <button id="lan-join" type="button">Připojit přes QR</button>
+    </div>
+  </details>
   <details id="audio-options" class="secondary"><summary>Hrát přes zvuk</summary>
   <label for="code">Pětimístný kód</label>
   <input id="code" type="text" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="off" placeholder="např. 18426" aria-describedby="code-hint setup-message">
@@ -36,6 +48,12 @@
   </details>
   <button class="link-button" id="local" type="button">Hrát na jednom telefonu</button>
   <p id="setup-message" role="status" hidden></p>
+</section>
+<section class="card" id="code-setup" hidden>
+  <header class="room-top"><h2>Připojení kódem</h2><button id="code-leave" type="button">Zpět</button></header>
+  <p id="code-wait-number" class="code-wait-number" aria-label="Kód hry"></p>
+  <p id="code-wait-status" class="message" aria-live="polite"></p>
+  <button id="code-use-qr" type="button">Místo toho použít QR</button>
 </section>
 <section class="card" id="lan-setup" hidden>
   <header class="room-top"><h2>Propojit telefony</h2><button id="lan-leave" type="button">Zpět</button></header>
@@ -96,6 +114,7 @@
 </div>
 </main>
 <script defer src="vendor/jsqr.js"></script>
-<script type="module" src="app-v4.mjs"></script>
+<script defer src="vendor/peerjs-1.5.5.min.js"></script>
+<script type="module" src="app-v5.mjs"></script>
 </body>
 </html>
