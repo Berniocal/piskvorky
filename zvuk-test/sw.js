@@ -1,5 +1,5 @@
-const KEY='piskvorky-offline-02';
-const filenames=['./','index.html','style-zvuk2.css','app-zvuk2.mjs','game-zvuk2.mjs','modem-zvuk2.mjs','listen-zvuk2.mjs','manifest.webmanifest','icon.svg'];
+const KEY='piskvorky-offline-03';
+const filenames=['./', 'index.html', 'style-zvuk2.css', 'wifi-v3.css', 'app-v3.mjs', 'game-v3.mjs', 'lan-v3.mjs', 'qr-v3.mjs', 'modem-zvuk2.mjs', 'listen-zvuk2.mjs', 'manifest.webmanifest', 'icon.svg', 'vendor/qrcode.mjs', 'vendor/jsqr.js', 'vendor/fflate.mjs'];
 const base=self.registration.scope,paths=new Set(filenames.map(file=>new URL(file,base).href));
 self.addEventListener('install',e=>e.waitUntil(caches.open(KEY).then(c=>c.addAll(filenames)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(Promise.all([self.clients.claim(),caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==KEY&&k.startsWith('piskvorky-offline-')).map(k=>caches.delete(k))))])));

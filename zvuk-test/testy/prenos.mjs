@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {waveform,Detector,T,encode} from '../modem-zvuk2.mjs';
-import {Game,winningLine,SIDE,LIMIT} from '../game-zvuk2.mjs';
+import {Game,winningLine,SIDE,LIMIT} from '../game-v3.mjs';
 function makeRandom(seed=234569812){return()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return ((seed>>>0)/4294967296)*2-1;}}
 const comparison=[];
 let seed=17;

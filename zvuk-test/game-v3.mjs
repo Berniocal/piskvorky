@@ -32,7 +32,7 @@ export class Game{
     this.epoch++;
     for(const id of this.queue)this.clock.clearTimeout(id);
     this.queue.clear();this.role='';this.phase='idle';this.h=0;this.g=0;this.code='';
-    this.offered=0;this.inviting=false;this.answering=0;this.board=Array(LIMIT).fill('');this.moves=[];this.line=[];
+    this.transport='sound';this.netLost=false;this.offered=0;this.inviting=false;this.answering=0;this.board=Array(LIMIT).fill('');this.moves=[];this.line=[];
     this.winner='';this.pending=null;this.notice='';this.emit();
   }
   hosting(code){
@@ -42,6 +42,16 @@ export class Game{
   joining(code){
     this.reset();this.role='guest';this.phase='listening';this.code=code;this.g=this.nonce();
     this.notice='Poslouchám. Na druhém telefonu zvol Založit hru.';this.emit();
+  }
+  connectedLan(role,code,{h,g}){
+    this.reset();this.role=role;this.transport='lan';this.code=code;this.h=h;this.g=g;
+    this.phase='ready';this.notice=role==='host'?'Spojeno přes Wi-Fi. Můžeš spustit hru.':'Spojeno přes Wi-Fi. Čekám na start od hostitele.';
+    this.emit();
+  }
+  lostLan(){
+    if(this.transport!=='lan')return;
+    this.clearPending();this.netLost=true;
+    this.notice='Místní spojení se přerušilo. Otevři novou hru.';this.emit();
   }
   local(){
     this.reset();this.role='local';this.phase='playing';this.emit();
@@ -71,7 +81,7 @@ export class Game{
     this.offered=0;this.phase='listening';this.notice='Pozvánka odmítnuta. Poslouchám dál.';this.emit();
   }
   start(){
-    if(this.role!=='host'||this.phase!=='ready'||this.pending||this.answering)return;
+    if(this.role!=='host'||this.phase!=='ready'||this.pending||this.answering||this.netLost)return;
     this.begin(this.packet(T.START,0,255),T.ACK,'Čekám na potvrzení startu.');
   }
   begin(packet,expect,text){
@@ -91,7 +101,7 @@ export class Game{
         p.waiting=false;
         if(p.attempt<MAX_AUTOMATIC)this.trySend(p);
         else {p.expired=true;this.notice='Potvrzení nepřišlo. Přibliž telefony a pošli zprávu znovu.';this.emit();}
-      },ok?ACK_TIMEOUT:120+Math.floor(Math.random()*60));
+      },ok?(this.transport==='lan'?1400:ACK_TIMEOUT):120+Math.floor(Math.random()*60));
     });
   }
   retry(){
@@ -113,7 +123,7 @@ export class Game{
       if(epoch!==this.epoch)return;
       await this.tx(p);
       if(epoch===this.epoch){this.answering--;this.emit();}
-    },LATE);
+    },this.transport==='lan'?0:LATE);
   }
   append(cell){
     const mark=nextMark(this.moves.length);
@@ -124,7 +134,7 @@ export class Game{
   mark(){return this.role==='host'?'X':this.role==='guest'?'O':null;}
   turn(){return nextMark(this.moves.length);}
   allowed(cell){
-    return this.phase==='playing'&&!this.ended()&&!this.pending&&!this.answering&&Number.isInteger(cell)&&cell>=0&&cell<LIMIT&&
+    return this.phase==='playing'&&!this.netLost&&!this.ended()&&!this.pending&&!this.answering&&Number.isInteger(cell)&&cell>=0&&cell<LIMIT&&
       !this.board[cell]&&(this.role==='local'||this.mark()===this.turn());
   }
   play(cell){
