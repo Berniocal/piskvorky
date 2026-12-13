@@ -7,13 +7,13 @@
 <meta name="description" content="Piškvorky na dvou telefonech vedle sebe. Bez internetu, tahy se posílají krátkými zvuky.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style-zvuk2.css">
 <title>Piškvorky přes zvuk – test</title>
 </head>
 <body>
 <main>
 <header>
-  <div class="branding"><span aria-hidden="true">×○</span> Testovací verze</div>
+  <div class="branding"><span aria-hidden="true">×○</span> Testovací verze 2</div>
   <h1>Piškvorky přes zvuk</h1>
   <p>Dva mobily vedle sebe. Tahy si předávají pípnutím.</p>
 </header>
@@ -35,6 +35,10 @@
     <button id="leave" type="button">Ukončit hru</button>
   </header>
   <p id="status" class="message" aria-live="polite"></p>
+  <div class="mic" id="mic-panel" hidden>
+    <div><label for="mic-meter">Vstup mikrofonu</label><meter id="mic-meter" min="0" max="100" value="0"></meter></div>
+    <p id="mic-feedback">Čekám na první zvuk z mikrofonu…</p>
+  </div>
   <div class="actions" id="room-actions">
     <button class="primary" id="accept" type="button" hidden>Přijmout pozvánku</button>
     <button id="reject" type="button" hidden>Odmítnout</button>
@@ -54,12 +58,13 @@
     <li>Polož mobily blízko sebe, vypni sluchátka, nastav běžnou hlasitost a povol mikrofon.</li>
     <li>Na prvním mobilu založ hru. Na druhém zadej stejný kód, dej „Připojit se“ a přijmi pozvánku. Pokud jsi začal poslouchat později, první mobil může pozvánku poslat znovu.</li>
   </ol>
+  <p>Na druhém telefonu při pípnutí sleduj ukazatel mikrofonu. Ukáže, jestli mikrofon slyší okolí, zachytil začátek signálu, nebo přijal celou pozvánku.</p>
   <p>Vyhraje první, kdo má pět stejných značek v řadě vodorovně, svisle nebo šikmo. Na výsledek přenosu vždycky počkej.</p>
   <p>Mikrofon poslouchá jen při spojování a hře. Zvuk se nikam neodesílá ani neukládá.</p>
   </details>
   <p id="offline" role="status"></p>
 </div>
 </main>
-<script type="module" src="app.mjs"></script>
+<script type="module" src="app-zvuk2.mjs"></script>
 </body>
 </html>

@@ -1,8 +1,8 @@
-import {Detector} from './modem.mjs';
+import {Detector} from './modem-zvuk2.mjs';
 class AudioMoves extends AudioWorkletProcessor{
   constructor(){
     super();this.muted=false;
-    this.detector=new Detector(sampleRate,p=>this.port.postMessage(p));
+    this.detector=new Detector(sampleRate,p=>this.port.postMessage({kind:'packet',packet:p}),v=>this.port.postMessage(v));
     this.port.onmessage=e=>{this.muted=e.data===true;this.detector.clearPacket();};
   }
   process(inputs){

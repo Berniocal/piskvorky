@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {waveform,Detector,T,encode} from '../modem.mjs';
-import {Game,winningLine,SIDE,LIMIT} from '../game.mjs';
+import {waveform,Detector,T,encode} from '../modem-zvuk2.mjs';
+import {Game,winningLine,SIDE,LIMIT} from '../game-zvuk2.mjs';
 function makeRandom(seed=234569812){return()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return ((seed>>>0)/4294967296)*2-1;}}
 const comparison=[];
 let seed=17;
@@ -43,6 +43,33 @@ for(const sr of [44100,48000]){
   assert.deepEqual(decoded,[p]);
 }
 assert.throws(()=>encode({type:15,h:0,g:100}));
+const voiceChecks=[];
+const packetV2={type:T.INVITE,h:0x934ae9,g:18242,seq:0,cell:0};
+for(const rate of [8000,16000,22050,44100,48000]){
+ for(const clockSkew of [-.001,0,.001]){
+  const sourceRate=48000,wave=waveform(packetV2,sourceRate);
+  const channel=new Float32Array(Math.round(rate*.071)+Math.ceil((wave.length/sourceRate+.22)*rate));
+  const packetList=[],monitor=[],random=makeRandom(831124+rate);
+  const decoder=new Detector(rate,p=>packetList.push(p),m=>monitor.push(m));
+  let a=0,b=0;const lc=1-Math.exp(-2*Math.PI*1800/rate);
+  const head=Math.round(rate*.071);
+  const sample=(i,j=0)=>{
+    const x=(i-head-j*rate)*sourceRate*(1+clockSkew)/rate;const k=Math.floor(x);
+    return ((wave[k]||0)*(1-(x-k))+(wave[k+1]||0)*(x-k));
+  };
+  for(let i=0;i<channel.length;i++){
+    const t=i/rate,human=.03*(.6*Math.sin(2*Math.PI*180*t)+.18*Math.sin(2*Math.PI*370*t));
+    const input=sample(i)+.29*sample(i,.009)+.12*sample(i,.026)+.08*sample(i,.057)+.022*random()+human;
+    a+=lc*(input-a);b+=lc*(a-b);
+    channel[i]=.33*Math.tanh(b*3);
+  }
+  for(let i=0;i<channel.length;i+=128)decoder.push(channel.subarray(i,i+128));
+  assert.deepEqual(packetList,[packetV2],`Voice-filtered channel ${rate} Hz, drift ${clockSkew}`);
+  assert(monitor.some(m=>m.kind==='sync')&&monitor.some(m=>m.kind==='level'&&m.tone));
+  voiceChecks.push([rate,clockSkew]);
+ }
+}
+
 class Clock{
   now=0;last=0;timers=new Map();
   setTimeout=(fn,ms)=>{this.timers.set(++this.last,{at:this.now+ms,fn});return this.last;};
@@ -101,4 +128,4 @@ const b=Array(LIMIT).fill('');for(let i=0;i<5;i++)b[(i+2)*SIDE+12-i]='O';
 assert.equal(winningLine(b,2*SIDE+12).length,5);
 const edge=Array(LIMIT).fill('');for(let i=12;i<=16;i++)edge[i]='X';
 assert.equal(winningLine(edge,15).length,0);
-console.log(JSON.stringify({acousticPackets:comparison.length,conditions:['čistý','zeslabený se šumem','rušený s ozvěnou','tišší s ozvěnou'],sampleRates:[44100,48000],malformedAndNoiseIgnored:true,lossAndRetry:true,manualResend:true,boardWinAndEdges:true},null,2));
+console.log(JSON.stringify({acousticPackets:comparison.length,conditions:['čistý','zeslabený se šumem','rušený s ozvěnou','tišší s ozvěnou'],sampleRates:[44100,48000],voiceFilteredAndResampled:voiceChecks.length,diagnosticsVerified:true,malformedAndNoiseIgnored:true,lossAndRetry:true,manualResend:true,boardWinAndEdges:true},null,2));

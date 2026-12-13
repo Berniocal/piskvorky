@@ -1,29 +1,49 @@
-import {waveform,T} from './modem.mjs';
-import {Game,LIMIT,SIDE} from './game.mjs';
+import {waveform,T,Detector} from './modem-zvuk2.mjs';
+import {Game,LIMIT,SIDE} from './game-zvuk2.mjs';
 const $=id=>document.getElementById(id);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let audio=null,connecting=false,loopGeneration=0;
 class Acoustic {
-  async open(received,onLost){
+  async open(received,onLost,onMonitor){
     if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error('Mikrofon vyžaduje otevření v zabezpečeném prohlížeči.');
     const Context=window.AudioContext||window.webkitAudioContext;
     if(!Context)throw new Error('Tento prohlížeč neumí přenášet tahy zvukem.');
     this.ctx=new Context();
     const resuming=this.ctx.resume();resuming.catch(()=>{});
     this.stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{echoCancellation:false,autoGainControl:false,noiseSuppression:false,channelCount:1}});
-    if(!this.ctx.audioWorklet)throw new Error('Tento prohlížeč neumí potřebné zpracování zvuku.');
-    await this.ctx.audioWorklet.addModule(new URL('listen.mjs',import.meta.url));
     await this.ctx.resume();
     this.mic=this.ctx.createMediaStreamSource(this.stream);
-    this.rx=new AudioWorkletNode(this.ctx,'piskvorky-listen',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1]});
-    this.silent=this.ctx.createGain();this.silent.gain.value=0;
-    this.mic.connect(this.rx).connect(this.silent).connect(this.ctx.destination);
-    this.rx.port.onmessage=e=>{if(!this.closed&&!this.busy)received(e.data);};
+    const receivedSafe=p=>{if(!this.closed&&!this.busy)received(p);};
+    const monitorSafe=p=>{if(!this.closed&&!this.busy)onMonitor(p);};
+    if(this.ctx.audioWorklet){
+      try{
+        await this.ctx.audioWorklet.addModule(new URL('listen-zvuk2.mjs',import.meta.url).href);
+        this.rx=new AudioWorkletNode(this.ctx,'piskvorky-listen',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1]});
+        this.rx.port.onmessage=e=>{
+          if(e.data.kind==='packet')receivedSafe(e.data.packet);else monitorSafe(e.data);
+        };
+      }catch{this.rx=null;}
+    }
+    if(!this.rx){
+      if(!this.ctx.createScriptProcessor)throw new Error('Tento prohlížeč neumí potřebné zpracování zvuku.');
+      this.detector=new Detector(this.ctx.sampleRate,receivedSafe,monitorSafe);
+      this.rx=this.ctx.createScriptProcessor(1024,1,1);
+      this.rx.onaudioprocess=e=>{
+        e.outputBuffer.getChannelData(0).fill(0);
+        if(!this.closed&&!this.busy)this.detector.push(e.inputBuffer.getChannelData(0));
+      };
+    }
+    // Both detector implementations output only silence, never microphone audio.
+    this.mic.connect(this.rx).connect(this.ctx.destination);
     for(const t of this.stream.getAudioTracks())t.addEventListener('ended',()=>{if(!this.closed)onLost();});
+  }
+  mute(value){
+    this.rx?.port?.postMessage(value);
+    this.detector?.clearPacket();
   }
   async say(p){
     if(this.closed||this.busy||!this.rx||this.ctx.state!=='running')return false;
-    this.busy=true;this.rx.port.postMessage(true);
+    this.busy=true;this.mute(true);
     try{
       const ctx=this.ctx, data=waveform(p,ctx.sampleRate);
       const buf=ctx.createBuffer(1,data.length,ctx.sampleRate);buf.copyToChannel(data,0);
@@ -33,7 +53,7 @@ class Acoustic {
       return !this.closed;
     }finally{
       this.tx=null;this.busy=false;
-      if(!this.closed)this.rx.port.postMessage(false);
+      if(!this.closed)this.mute(false);
     }
   }
   stop(){
@@ -44,6 +64,27 @@ class Acoustic {
     this.ctx?.close().catch(()=>{});
   }
 }
+let diagnosticUntil=0;
+function monitor(m){
+  if(m.kind==='level'){
+    const db=Number.isFinite(m.db)?m.db:-110;
+    $('mic-meter').value=Math.max(0,Math.min(100,(db+82)*1.75));
+    if(Date.now()>diagnosticUntil){
+      const label=m.synced?'Přijímám zvukovou zprávu…':m.tone?'Tón slyším. Čekám na celou zprávu.':db>=-65?'Mikrofon slyší okolí. Čekám na pípnutí.':'Mikrofon běží, zatím je ticho.';
+      $('mic-feedback').textContent=label;
+    }
+  }else if(m.kind==='sync'){
+    diagnosticUntil=Date.now()+1300;$('mic-feedback').textContent='Zachytil jsem začátek zvukové zprávy.';
+  }else if(m.kind==='rejected'){
+    diagnosticUntil=Date.now()+2400;$('mic-feedback').textContent='Signál byl neúplný. Pošli pozvánku znovu.';
+  }
+}
+function receivedPacket(p){
+  diagnosticUntil=Date.now()+2600;
+  $('mic-feedback').textContent=p.type===T.INVITE&&game.role==='guest'&&p.g!==Number(game.code)?
+    'Pozvánku slyším, ale má jiný kód.':'Zvuková zpráva přijata.';
+  game.receive(p);
+}
 const cells=[];
 for(let i=0;i<LIMIT;i++){
   const button=document.createElement('button');button.type='button';button.className='cell';
@@ -52,7 +93,7 @@ for(let i=0;i<LIMIT;i++){
 function visible(id,b){$(id).hidden=!b;}
 function render(s){
   const idle=s.phase==='idle',local=s.role==='local',host=s.role==='host';
-  visible('setup',idle);visible('room',!idle);visible('play',s.phase==='playing');
+  visible('setup',idle);visible('room',!idle);visible('play',s.phase==='playing');visible('mic-panel',!idle&&!local);
   if(idle)return;
   $('room-title').textContent=local?'Hra na jednom telefonu':host?'Tvoje hra':'Hra se soupeřem';
   $('room-code').textContent=local?'':`Kód: ${s.code}`;
@@ -101,15 +142,16 @@ async function connect(role){
   message('Povol přístup k mikrofonu.');
   const modem=new Acoustic();
   try{
-    await modem.open(p=>game.receive(p),()=>{stop();message('Mikrofon se odpojil. Zkus se připojit znovu.');});
+    $('mic-meter').value=0;$('mic-feedback').textContent='Čekám na první zvuk z mikrofonu…';diagnosticUntil=0;
+    await modem.open(receivedPacket,()=>{stop();message('Mikrofon se odpojil. Zkus se připojit znovu.');},monitor);
     audio=modem;message('');
     $('code').blur();
     if(role==='host'){
       game.hosting(code);
       const gen=++loopGeneration;
       let sent=1;
-      const repeat=()=>{if(gen===loopGeneration&&game.phase==='hosting'&&sent<3){sent++;game.invite();setTimeout(repeat,4500);}};
-      setTimeout(repeat,4500);
+      const repeat=()=>{if(gen===loopGeneration&&game.phase==='hosting'&&sent<3){sent++;game.invite();setTimeout(repeat,7300);}};
+      setTimeout(repeat,7300);
     }else game.joining(code);
   }catch(e){
     modem.stop();
@@ -136,7 +178,7 @@ $('board').addEventListener('keydown',e=>{
 });
 window.addEventListener('pagehide',()=>{++loopGeneration;audio?.stop();audio=null;game.reset();});
 if('serviceWorker' in navigator&&window.isSecureContext){
-  navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{
+  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(()=>{
     $('offline').textContent='Na tomto telefonu je hra připravená i bez internetu.';
   }).catch(()=>{$('offline').textContent='Offline uložení se v tomto prohlížeči nepovedlo.';});
 }
