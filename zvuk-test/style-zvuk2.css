@@ -43,3 +43,9 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 .under ol{padding-left:1.35rem}
 .under li{margin:.25rem 0}
 #offline{color:var(--x)}
+
+.mic{padding:.32rem .62rem .45rem;border:1px solid var(--line);border-radius:.5rem;margin:.5rem 0 .65rem;font-size:.94rem;color:var(--muted)}
+.mic>div{display:flex;align-items:center;gap:.55rem;justify-content:space-between}
+.mic label{margin:0;color:var(--text);font-size:.87rem}
+.mic meter{width:42%;height:.65rem;accent-color:var(--x);min-width:3rem}
+.mic p{min-height:1.55em;margin:.2rem 0 0}

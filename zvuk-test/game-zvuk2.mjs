@@ -1,6 +1,6 @@
-import {T} from './modem.mjs';
+import {T} from './modem-zvuk2.mjs';
 export const SIDE=15, LIMIT=SIDE*SIDE;
-const LATE=160, ACK_TIMEOUT=2500, MAX_AUTOMATIC=3;
+const LATE=160, ACK_TIMEOUT=2950, MAX_AUTOMATIC=3;
 export const nextMark=n=>n%2===0?'X':'O';
 export function winningLine(board,cell){
   const who=board[cell],col=cell%SIDE,row=Math.floor(cell/SIDE);
