@@ -1,0 +1,10 @@
+.secondary{border-top:1px solid var(--line);margin:.85rem 0 0;padding-top:.45rem}
+.secondary summary{cursor:pointer;color:var(--x);font-weight:680;min-height:40px;padding:.35rem 0}
+#lan-qr-panel{padding:.1rem 0 .55rem;}
+.lan-qr-hint{text-align:center;margin:.45rem 0 0;}
+#lan-qr{display:block;width:min(94vw, 58vh, 31rem);width:min(94vw, 58dvh, 31rem);max-width:none;height:auto;margin:0;position:relative;left:50%;transform:translateX(-50%);background:#fff;image-rendering:pixelated}
+#lan-camera-panel{position:relative;margin:.1rem 0 .85rem;}
+#lan-camera{display:block;width:100%;max-height:24rem;aspect-ratio:4/3;object-fit:cover;background:#101b2c;border-radius:.5rem;}
+#lan-camera-panel span{position:absolute;inset:10% 12%;border:2px solid var(--x);border-radius:.55rem;pointer-events:none}
+#lan-paste-options textarea{width:100%;font:1rem/1.3 ui-monospace,monospace;color:var(--text);background:var(--bg);border:1px solid #72879f;border-radius:.45rem;margin-bottom:.3rem;resize:vertical}
+#lan-paste-options textarea:focus-visible{outline:2px solid #ffe3a2;outline-offset:3px}
