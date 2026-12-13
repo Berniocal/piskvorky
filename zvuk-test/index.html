@@ -8,17 +8,24 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="style-zvuk2.css">
+<link rel="stylesheet" href="wifi-v3.css">
 <title>Piškvorky přes zvuk – test</title>
 </head>
 <body>
 <main>
 <header>
-  <div class="branding"><span aria-hidden="true">×○</span> Testovací verze 2</div>
+  <div class="branding"><span aria-hidden="true">×○</span> Testovací verze 3</div>
   <h1>Piškvorky přes zvuk</h1>
-  <p>Dva mobily vedle sebe. Tahy si předávají pípnutím.</p>
+  <p>Dva mobily vedle sebe. Hraj potichu přes Wi-Fi nebo zkus spojení zvukem.</p>
 </header>
 <section class="setup card" id="setup">
-  <h2>Připravit hru</h2>
+  <h2>Hrát přes Wi-Fi</h2>
+  <p class="hint">Oba mobily připoj ke stejné Wi-Fi nebo hotspotu. Tahy nepotřebují internet ani mikrofon.</p>
+  <div class="actions">
+    <button class="primary" id="lan-host" type="button">Založit přes Wi-Fi</button>
+    <button id="lan-join" type="button">Připojit přes Wi-Fi</button>
+  </div>
+  <details id="audio-options" class="secondary"><summary>Hrát přes zvuk</summary>
   <label for="code">Pětimístný kód</label>
   <input id="code" type="text" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="off" placeholder="např. 18426" aria-describedby="code-hint setup-message">
   <p class="hint" id="code-hint">Na druhém telefonu zadej stejný kód. Když při založení necháš pole prázdné, kód se vylosuje.</p>
@@ -26,8 +33,31 @@
     <button class="primary" id="host" type="button">Založit hru</button>
     <button id="join" type="button">Připojit se</button>
   </div>
+  </details>
   <button class="link-button" id="local" type="button">Hrát na jednom telefonu</button>
   <p id="setup-message" role="status" hidden></p>
+</section>
+<section class="card" id="lan-setup" hidden>
+  <header class="room-top"><h2>Propojit telefony</h2><button id="lan-leave" type="button">Zpět</button></header>
+  <p id="lan-status" class="message" aria-live="polite"></p>
+  <div id="lan-qr-panel" hidden><canvas id="lan-qr" width="320" height="320" aria-label="Připojovací QR kód"></canvas></div>
+  <div id="lan-camera-panel" hidden><video id="lan-camera" playsinline muted></video><span aria-hidden="true"></span></div>
+  <div class="actions">
+    <button class="primary" id="lan-scan" type="button" hidden>Načíst odpověď</button>
+    <button id="lan-back-to-qr" type="button" hidden>Znovu ukázat pozvánku</button>
+  </div>
+  <details id="lan-paste-options" class="secondary" hidden>
+    <summary>Připojit ručně pomocí textu</summary>
+    <div id="lan-own-text" hidden>
+      <label for="lan-out">Můj připojovací kód</label><textarea id="lan-out" rows="2" readonly spellcheck="false"></textarea>
+      <button id="lan-copy" type="button">Kopírovat můj kód</button>
+    </div>
+    <div id="lan-peer-text">
+      <label for="lan-in">Kód z druhého telefonu</label><textarea id="lan-in" rows="2" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+      <button id="lan-paste" type="button">Použít vložený kód</button>
+    </div>
+  </details>
+  <p id="lan-privacy" class="hint">Fotoaparát slouží jen k načtení QR kódu. Po propojení se vypne.</p>
 </section>
 <section class="card" id="room" hidden>
   <header class="room-top">
@@ -65,6 +95,7 @@
   <p id="offline" role="status"></p>
 </div>
 </main>
-<script type="module" src="app-zvuk2.mjs"></script>
+<script defer src="vendor/jsqr.js"></script>
+<script type="module" src="app-v3.mjs"></script>
 </body>
 </html>

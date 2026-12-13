@@ -1,8 +1,11 @@
 import {waveform,T,Detector} from './modem-zvuk2.mjs';
-import {Game,LIMIT,SIDE} from './game-zvuk2.mjs';
+import {Game,LIMIT,SIDE,randomNonce} from './game-v3.mjs';
+import {Lan,unpack} from './lan-v3.mjs';
+import {QRCamera,drawCode} from './qr-v3.mjs';
 const $=id=>document.getElementById(id);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let audio=null,connecting=false,loopGeneration=0;
+let lan=null,qrCam=null,pairing='',lanEpoch=0,ownQR='',busyQR=false;
 class Acoustic {
   async open(received,onLost,onMonitor){
     if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error('Mikrofon vyžaduje otevření v zabezpečeném prohlížeči.');
@@ -93,13 +96,13 @@ for(let i=0;i<LIMIT;i++){
 function visible(id,b){$(id).hidden=!b;}
 function render(s){
   const idle=s.phase==='idle',local=s.role==='local',host=s.role==='host';
-  visible('setup',idle);visible('room',!idle);visible('play',s.phase==='playing');visible('mic-panel',!idle&&!local);
+  visible('setup',idle&&!pairing);visible('lan-setup',idle&&Boolean(pairing));visible('room',!idle);visible('play',s.phase==='playing');visible('mic-panel',!idle&&!local&&s.transport==='sound');
   if(idle)return;
-  $('room-title').textContent=local?'Hra na jednom telefonu':host?'Tvoje hra':'Hra se soupeřem';
+  $('room-title').textContent=local?'Hra na jednom telefonu':s.transport==='lan'?'Hra přes Wi-Fi':host?'Tvoje hra':'Hra se soupeřem';
   $('room-code').textContent=local?'':`Kód: ${s.code}`;
   visible('accept',s.phase==='offered');visible('reject',s.phase==='offered');
   visible('invite',s.phase==='hosting');$('invite').disabled=Boolean(s.inviting);
-  visible('start',host&&s.phase==='ready'&&!s.pending);$('start').disabled=Boolean(s.answering);
+  visible('start',host&&s.phase==='ready'&&!s.pending&&!s.netLost);$('start').disabled=Boolean(s.answering);
   visible('retry',Boolean(s.pending?.expired));
   $('retry').textContent=s.pending?.packet.type===T.MOVE?'Poslat tah znovu':'Poslat zprávu znovu';
   let status=s.notice;
@@ -124,16 +127,16 @@ function render(s){
     c.tabIndex=i===0||i===prev?0:-1;
   }
 }
-const game=new Game({send:p=>audio?.say(p)??false,change:render});
+const game=new Game({send:p=>game.transport==='lan'?(lan?.send(p)??false):(audio?.say(p)??false),change:render});
 function message(text){$('setup-message').textContent=text;visible('setup-message',Boolean(text));}
 function randomCode(){const a=new Uint32Array(1);crypto.getRandomValues(a);return String(10000+(a[0]%90000));}
 function stop(){
   ++loopGeneration;
-  audio?.stop();audio=null;game.reset();
+  audio?.stop();audio=null;closeLan();game.reset();
   message('');$('code').focus();
 }
 async function connect(role){
-  if(connecting||game.phase!=='idle')return;
+  if(connecting||pairing||game.phase!=='idle')return;
   let code=$('code').value;
   if(!code&&role==='host'){$('code').value=code=randomCode();}
   if(!/^\d{5}$/.test(code)){message('Zadej přesně pět číslic.');$('code').focus();return;}
@@ -162,6 +165,109 @@ async function connect(role){
     connecting=false;for(const id of ['host','join','local'])$(id).disabled=false;
   }
 }
+function closeLan(){
+  ++lanEpoch;pairing='';ownQR='';busyQR=false;
+  qrCam?.stop();qrCam=null;lan?.stop();lan=null;
+}
+function lanText(text){$('lan-status').textContent=text;}
+function showOwn(text){
+  ownQR=text;$('lan-out').value=text;visible('lan-own-text',true);
+  visible('lan-camera-panel',false);visible('lan-qr-panel',true);
+  try{drawCode($('lan-qr'),text);}catch(e){visible('lan-qr-panel',false);$('lan-paste-options').open=true;lanText(e.message);}
+}
+function linkState(state,mine){
+  if(lan!==mine)return;
+  if(state==='ready'){
+    qrCam?.stop();qrCam=null;pairing='';ownQR='';
+    $('lan-out').value='';$('lan-in').value='';
+    game.connectedLan(mine.role,mine.code,{h:mine.h,g:mine.g});
+  }else if(state==='closed'||state==='failed'){
+    if(game.transport==='lan')game.lostLan();
+    else if(pairing){
+      lanText('Spojení se nepodařilo. Ověř, že jsou oba mobily na stejné Wi-Fi nebo hotspotu, a založ novou hru.');
+    }
+  }else if(state==='slow'){
+    lanText('Spojení zatím nevzniklo. Jsou oba mobily na stejné Wi-Fi? Síť pro hosty někdy přímé spojení neumožňuje.');
+  }
+}
+function createLan(){
+  let here;
+  here=new Lan({state:s=>linkState(s,here),packet:p=>game.receive(p)});
+  return here;
+}
+function startCameraScan(){
+  if(!qrCam?.stream){$('lan-paste-options').open=true;lanText('Fotoaparát není dostupný. Zkus textový kód.');return;}
+  visible('lan-qr-panel',false);visible('lan-camera-panel',true);
+  visible('lan-scan',false);visible('lan-back-to-qr',pairing==='host'&&Boolean(ownQR));
+  lanText(pairing==='host'?'Namiř fotoaparát na QR odpověď druhého telefonu.':'Namiř fotoaparát na QR pozvánku na telefonu hostitele.');
+  qrCam.scan(useLanCode).catch(e=>{visible('lan-camera-panel',false);$('lan-paste-options').open=true;lanText(e.message);});
+}
+async function beginLan(role){
+  if(connecting||pairing||game.phase!=='idle')return;
+  pairing=role;const epoch=++lanEpoch;render(game);$('lan-paste').disabled=false;$('lan-copy').textContent='Kopírovat můj kód';$('lan-scan').textContent=role==='host'?'Načíst odpověď':'Načíst pozvánku';
+  visible('lan-qr-panel',false);visible('lan-camera-panel',false);visible('lan-scan',false);visible('lan-back-to-qr',false);
+  visible('lan-paste-options',false);visible('lan-own-text',false);$('lan-paste-options').open=false;
+  $('lan-in').value='';$('lan-out').value='';
+  lanText('Povol fotoaparát pro načtení QR kódu.');
+  qrCam=new QRCamera($('lan-camera'));
+  let camOK=true;
+  try{await qrCam.open();}catch{camOK=false;}
+  if(epoch!==lanEpoch)return;
+  visible('lan-paste-options',true);
+  if(role==='guest'){
+    if(camOK)startCameraScan();else{$('lan-paste-options').open=true;lanText('Fotoaparát není povolený. Můžeš použít textový kód pozvánky.');}
+    return;
+  }
+  lanText('Připravuji místní spojení…');
+  try{
+    lan=createLan();
+    const mine=lan;
+    const token=await mine.host(randomCode(),randomNonce());
+    if(epoch!==lanEpoch||lan!==mine)return;
+    lanText(camOK?'Na druhém telefonu dej Připojit přes Wi-Fi a naskenuj tento QR. Pak na tomto telefonu načti jeho odpověď.':'Na druhém telefonu načti tuto pozvánku. Tady pak vlož text odpovědi.');
+    showOwn(token);visible('lan-scan',camOK);
+  }catch(e){if(epoch===lanEpoch){lanText(e.message||'Místní spojení se nepodařilo.');lan?.stop();lan=null;}}
+}
+async function useLanCode(value){
+  if(!pairing||busyQR)return;
+  const epoch=lanEpoch;
+  busyQR=true;$('lan-paste').disabled=true;
+  try{
+    const token=value.trim();
+    const preview=unpack(token);
+    if(pairing==='guest'){
+      if(preview.t!=='offer')throw new Error('Tohle je odpověď, ne pozvánka od hostitele.');
+      lan?.stop();lan=createLan();const mine=lan;
+      lanText('Připravuji QR odpověď…');
+      const code=await mine.guest(token,randomNonce());
+      if(epoch!==lanEpoch||lan!==mine)return;
+      lanText('Ukaž tuto QR odpověď hostiteli. Hru spustí on.');
+      showOwn(code);visible('lan-back-to-qr',false);
+    }else{
+      if(!lan)throw new Error('Nejdřív vytvoř pozvánku.');
+      if(preview.t!=='answer')throw new Error('Tohle je pozvánka, ne odpověď druhého telefonu.');
+      const current=lan;
+      lanText('Propojuji oba telefony přes jejich místní síť…');
+      visible('lan-camera-panel',false);visible('lan-qr-panel',false);
+      await current.finish(token);
+    }
+  }catch(e){
+    if(epoch===lanEpoch){
+      lanText(e.message||'Kód se nepodařilo použít.');
+      visible('lan-scan',Boolean(qrCam?.stream));visible('lan-back-to-qr',pairing==='host'&&Boolean(ownQR));
+      if(!qrCam?.stream)$('lan-paste-options').open=true;
+    }
+  }finally{if(epoch===lanEpoch){busyQR=false;$('lan-paste').disabled=false;}}
+}
+$('lan-host').onclick=()=>beginLan('host');$('lan-join').onclick=()=>beginLan('guest');
+$('lan-leave').onclick=()=>{closeLan();render(game);};
+$('lan-scan').onclick=()=>startCameraScan();
+$('lan-back-to-qr').onclick=()=>{qrCam?.pause();if(ownQR){lanText('Na druhém telefonu naskenuj tuto pozvánku.');showOwn(ownQR);visible('lan-scan',true);}};
+$('lan-paste').onclick=()=>useLanCode($('lan-in').value);
+$('lan-copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('lan-out').value);$('lan-copy').textContent='Zkopírováno';}
+  catch{$('lan-out').select();}
+};
 $('code').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,5);message('');});
 $('host').onclick=()=>connect('host');$('join').onclick=()=>connect('guest');
 $('local').onclick=()=>{game.local();cells[0].focus();};
@@ -176,7 +282,7 @@ $('board').addEventListener('keydown',e=>{
   if(k==='ArrowDown'&&row<SIDE-1)j=i+SIDE;if(k==='ArrowUp'&&row>0)j=i-SIDE;
   if(j!==i){e.preventDefault();cells[j].focus();}
 });
-window.addEventListener('pagehide',()=>{++loopGeneration;audio?.stop();audio=null;game.reset();});
+window.addEventListener('pagehide',()=>{++loopGeneration;audio?.stop();audio=null;closeLan();game.reset();});
 if('serviceWorker' in navigator&&window.isSecureContext){
   navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(()=>{
     $('offline').textContent='Na tomto telefonu je hra připravená i bez internetu.';
